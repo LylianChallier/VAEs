@@ -17,8 +17,7 @@ import torch
 import os
 
 # Import modules
-from bvae import BetaVAE
-from svae import SigmaVAE
+from vae_explorer.models import BetaVAE, SigmaVAE
 from train import train_model
 from utils import get_dataset, generate_model_id
 from viz import (
