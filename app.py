@@ -198,8 +198,9 @@ Other decoders, not used here:
 
 - **Laplace** (L1 error), with a fixed or shared scale: often sharper edges than the Gaussian.
   The code has it (`recon_loss_type="l1"` for the β-VAE, `"laplace"` for the σ-VAE).
-- **Bernoulli** (binary cross-entropy) for binary images, and the **continuous Bernoulli**
-  (Loaiza-Ganem & Cunningham, 2019) for values in [0, 1].
+- **Bernoulli** (binary cross-entropy) for binary images; on grey levels it is not a normalised
+  likelihood. The code has it (`recon_loss_type="bce"` for the β-VAE, pixels mapped to [0, 1]).
+  The **continuous Bernoulli** (Loaiza-Ganem & Cunningham, 2019) fixes this for values in [0, 1].
 - **Gaussian with a per-pixel variance** predicted by the decoder.
 - **Discretised logistic mixture** over the 256 pixel levels (Salimans et al., 2017), used by
   NVAE and VDVAE.

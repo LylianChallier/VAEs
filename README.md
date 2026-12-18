@@ -57,10 +57,14 @@ Dividing the β-VAE loss by β gives ‖x − x̂‖² / (2σ²) + KL with σ² 
 play the same role. A VAE with β = 1 treats errors up to σ ≈ 0.35 (pixels in [0, 1]) as noise,
 one reason for the blur on CIFAR-10. The σ-VAE lowers σ² as reconstructions improve.
 
-The code also has a **Laplace** decoder (L1 error, often sharper edges; `recon_loss_type="l1"`
-for `BetaVAE`, `"laplace"` for `SigmaVAE`), not used by the pretrained grid or the app.
-`BetaVAE` also accepts `"bce"` (Bernoulli), but it needs pixels in [0, 1] and fails with the
-[-1, 1] scaling used here.
+The code also has two decoders that the pretrained grid and the app do not use:
+
+- **Laplace** (L1 error, often sharper edges): `recon_loss_type="l1"` for `BetaVAE`, `"laplace"`
+  for `SigmaVAE`;
+- **Bernoulli** (binary cross-entropy): `recon_loss_type="bce"` for `BetaVAE`. Pixels and decoder
+  output are mapped from [-1, 1] to [0, 1] inside the loss; since (tanh(a) + 1)/2 = sigmoid(2a),
+  this is a Bernoulli decoder with logits 2a. On grey levels it is not a normalised likelihood.
+
 Other decoders, not implemented:
 
 - continuous Bernoulli, a Bernoulli normalised for values in [0, 1] (Loaiza-Ganem & Cunningham, 2019);
