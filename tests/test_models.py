@@ -67,6 +67,31 @@ def test_shapes_and_finite_losses(
     assert model.sample(3).shape == (3, *shape)
 
 
+@pytest.mark.parametrize(
+    ("shape", "hidden_dims"), [((1, 28, 28), [32, 64]), ((3, 32, 32), [32, 64, 128])]
+)
+def test_bce_is_bernoulli_nll_on_pixels_in_minus_one_one(
+    shape: tuple[int, int, int], hidden_dims: list[int]
+) -> None:
+    torch.manual_seed(0)
+    model = build_model(
+        "betavae", shape, latent_dim=8, hidden_dims=hidden_dims, beta=4.0, recon_loss_type="bce"
+    )
+    x = torch.rand(4, *shape) * 2 - 1
+    recon, mu, log_var = model(x)
+    losses = model.loss_function(recon, x, mu, log_var)
+    assert all(torch.isfinite(v) for v in losses.values())
+
+    p, y = (recon + 1) / 2, (x + 1) / 2
+    nll = -(y * torch.log(p) + (1 - y) * torch.log(1 - p)).sum() / 4
+    torch.testing.assert_close(losses["recon_loss"], nll)
+    losses["loss"].backward()
+
+    binary = torch.where(torch.rand(4, *shape) > 0.5, 1.0, -1.0)
+    perfect = model.loss_function(binary, binary, mu.detach(), log_var.detach())
+    assert perfect["recon_loss"].item() == 0.0
+
+
 def test_vae_kind_forces_beta_one() -> None:
     model = build_model("vae", (1, 28, 28), latent_dim=2, hidden_dims=[32, 64], beta=10.0)
     assert model.beta == 1.0

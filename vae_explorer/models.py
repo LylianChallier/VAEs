@@ -155,7 +155,7 @@ class BetaVAE(_ConvVAE):
     hidden_dims
         Channels of the encoder conv blocks (reversed for the decoder). Default [32, 64].
     recon_loss_type
-        'mse' or 'l1', summed over pixels.
+        'mse', 'l1' or 'bce' (Bernoulli on pixels mapped to [0, 1]), summed over pixels.
     beta
         Weight of the KL term.
     """
@@ -190,10 +190,13 @@ class BetaVAE(_ConvVAE):
         elif self.recon_loss_type == "l1":
             recon_loss = F.l1_loss(recon_x, x, reduction="sum")
         elif self.recon_loss_type == "bce":
-            recon_loss = F.binary_cross_entropy(recon_x, x, reduction="sum")
+            # Pixels and the tanh output live in [-1, 1]; the Bernoulli likelihood needs [0, 1].
+            # (tanh(a) + 1) / 2 = sigmoid(2a): a Bernoulli decoder with logits 2a.
+            recon_loss = F.binary_cross_entropy((recon_x + 1) / 2, (x + 1) / 2, reduction="sum")
         else:
             raise ValueError(
-                f"Unknown reconstruction loss type: {self.recon_loss_type}, please use MSE or L1"
+                f"Unknown reconstruction loss type: {self.recon_loss_type}, "
+                "please use 'mse', 'l1' or 'bce'"
             )
         kl_loss = self.kl_divergence(mu, log_var)
         total_loss = (recon_loss + self.beta * kl_loss) / batch_size
