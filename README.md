@@ -61,7 +61,8 @@ uv run streamlit run app.py
 ```
 
 Without uv: `pip install -r requirements.txt && streamlit run app.py` (`requirements.txt` is
-exported from `uv.lock`; on Linux it installs the CPU-only torch wheels).
+exported from `uv.lock`; on Linux it installs the CPU-only torch wheels). With `uv pip install`,
+add `--index-strategy unsafe-best-match`, because the PyTorch index also hosts common packages.
 
 | Variable | Default | Use |
 |---|---|---|
