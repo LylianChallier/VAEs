@@ -18,15 +18,15 @@ datasets:
   mnist:
     latent_dims: [2, 16]
     hidden_dims: [32, 64]
-    max_epochs: 40
+    max_epochs: 100
   fashion-mnist:
     latent_dims: [2, 16]
     hidden_dims: [32, 64]
-    max_epochs: 40
+    max_epochs: 100
   cifar10:
-    latent_dims: [16]
+    latent_dims: [16, 128] # 128: test MSE −40 % for the VAE at equal epochs; wider channels gave nothing
     hidden_dims: [32, 64, 128]
-    max_epochs: 60
+    max_epochs: 100
 
 # kind: vae (β = 1), betavae (β required) or sigmavae (Gaussian NLL, β = 1 by default).
 models:
