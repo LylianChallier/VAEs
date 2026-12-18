@@ -335,7 +335,11 @@ def interpolation_section(name: str, entry: dict[str, Any]) -> None:
 
     a_col, b_col = st.columns(2)
     a = a_col.selectbox("Start image", options, index=0, format_func=label, key=f"interp-a-{name}")
-    b = b_col.selectbox("End image", options, index=1, format_func=label, key=f"interp-b-{name}")
+    # Default end image: the first one of another class, so the path crosses classes.
+    other = next((i for i in options if labels[i] != labels[0]), min(1, len(options) - 1))
+    b = b_col.selectbox(
+        "End image", options, index=other, format_func=label, key=f"interp-b-{name}"
+    )
     t = st.slider("t", 0.0, 1.0, 0.5, 0.05, key=f"interp-t-{name}")
     model = pt.cached_model(name)
     mu = encode_mean(model, images[[a, b]])
@@ -726,7 +730,7 @@ def compare_with_pretrained(
                 nrow=8,
             ),
             caption="Input, live model, pretrained model.",
-            width="stretch",
+            width=640,
         )
         m = manifest["models"][name]["metrics"]
         st.caption(
