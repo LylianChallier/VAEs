@@ -42,6 +42,8 @@ D is the number of pixel values per image and σ̂² the mean squared error over
 maximum-likelihood variance). The app also explains the reparameterisation trick and the ELBO
 in its "How VAEs work" section.
 
+![Timeline of generative models, 2014–2020: VAE, GAN, PixelCNN, β-VAE, diffusion models, σ-VAE](img/frise.png)
+
 ### Decoders
 
 The decoder outputs the mean x̂ = f(z) of a likelihood p(x | z); the reconstruction term is its
