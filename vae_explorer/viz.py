@@ -73,7 +73,7 @@ def _layout(fig: go.Figure, height: int, x_title: str, y_title: str) -> go.Figur
     )
     fig.update_layout(
         height=height,
-        margin=dict(l=10, r=10, t=30, b=10),
+        margin=dict(l=55, r=10, t=40, b=50),
         paper_bgcolor=SURFACE,
         plot_bgcolor=SURFACE,
         font=dict(family=FONT, color=INK),
