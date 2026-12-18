@@ -108,7 +108,8 @@ class _ConvVAE(nn.Module):
 
     def encode(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Return the mean and log-variance of q(z | x)."""
-        h = self.encoder_conv(x).view(x.size(0), -1)
+        # flatten (not view): MPS can return non-contiguous conv outputs. Same values.
+        h = self.encoder_conv(x).flatten(1)
         return self.fc_mu(h), self.fc_var(h)
 
     def reparameterize(self, mu: torch.Tensor, log_var: torch.Tensor) -> torch.Tensor:
