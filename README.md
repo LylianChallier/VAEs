@@ -42,6 +42,8 @@ D is the number of pixel values per image and σ̂² the mean squared error over
 maximum-likelihood variance). The app also explains the reparameterisation trick and the ELBO
 in its "How VAEs work" section.
 
+![Timeline of generative models, 2014–2020: VAE, GAN, PixelCNN, β-VAE, diffusion models, σ-VAE](img/frise.png)
+
 ### Decoders
 
 The decoder outputs the mean x̂ = f(z) of a likelihood p(x | z); the reconstruction term is its
@@ -56,6 +58,13 @@ decoder means, not draws from p(x | z).
 Dividing the β-VAE loss by β gives ‖x − x̂‖² / (2σ²) + KL with σ² = β/2: β and the decoder variance
 play the same role. A VAE with β = 1 treats errors up to σ ≈ 0.35 (pixels in [0, 1]) as noise,
 one reason for the blur on CIFAR-10. The σ-VAE lowers σ² as reconstructions improve.
+
+![Images from a Gaussian VAE (β = 1), β-VAEs with β from 10⁻¹ to 10⁻⁵ and the σ-VAE on CelebA, SVHN, CIFAR and BAIR, from Rybkin et al. (2021)](img/vae_results.png)
+
+*Figure from O. Rybkin, K. Daniilidis, S. Levine,
+[Simple and Effective VAE Training with Calibrated Decoders](https://arxiv.org/abs/2006.13202),
+ICML 2021, © the authors. Not produced by this repository. Lowering β (i.e. σ²) sharpens the
+images until they break down; the σ-VAE finds a calibrated variance without tuning β.*
 
 The code also has two decoders that the pretrained grid and the app do not use:
 
