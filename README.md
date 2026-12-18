@@ -18,11 +18,12 @@ training and the new interface.
 ## TL;DR
 
 - An interactive explorer for three variational autoencoders on MNIST, Fashion-MNIST and CIFAR-10.
-- 25 pretrained models load instantly (latent maps, interpolation, traversals, side-by-side β);
+- 30 pretrained models load instantly (latent maps, interpolation, traversals, side-by-side β);
   a second tab trains a small model live on CPU in 10–60 s.
 - β sets the rate–distortion trade-off: on MNIST at latent dim 16, going from β = 0.5 to β = 10
-  divides the KL by 6 (34.32 → 5.70 nats) and multiplies the test MSE by 4 (0.0082 → 0.0335);
+  divides the KL by 6 (33.93 → 5.70 nats) and multiplies the test MSE by 4 (0.0080 → 0.0335);
   σ-VAE reconstructs best in every setting, at the highest KL ([results/metrics.md](results/metrics.md)).
+  On CIFAR-10, latent dim 128 instead of 16 divides its test MSE by 3.6 (0.0164 → 0.0046).
 
 ![Pretrained tab: MNIST, VAE, latent dim 2](img/app/pretrained.png)
 
@@ -72,8 +73,8 @@ Other decoders, not implemented:
 
 - **Pretrained models.** Pick a dataset, model, latent dimension and β (only trained combinations
   are offered). Reconstructions and samples are precomputed; the latent map (all test points for
-  latent dim 2, a 2-D PCA of 5,000 points for latent dim 16), interpolation, traversal and the β
-  comparison are decoded live on CPU, a few milliseconds each.
+  latent dim 2, a 2-D PCA of 5,000 points for latent dim 16 and 128), interpolation, traversal and
+  the β comparison are decoded live on CPU, a few milliseconds each.
 - **Live training.** MNIST or Fashion-MNIST, a 5,000-image subset in memory, a small conv model,
   latent dim ≤ 16, a hard time budget (30 s by default, 60 s at most). The loss curve and the
   reconstructions update while it trains; "Stop" keeps the partial result. Nothing is saved on the
@@ -87,40 +88,47 @@ not in git. The app downloads them once and caches them.
 
 ## Results
 
-25 models, trained once on an Apple M4 (MPS) with the grid of `configs/pretrained.yaml`. Test MSE is
-per pixel with pixels in [0, 1]; KL is in nats per image. Latent dim 16:
+30 models, trained once on an Apple M4 (MPS) with the grid of `configs/pretrained.yaml`. Each cell
+is test MSE / test KL: MSE per pixel with pixels in [0, 1], KL in nats per image.
 
-| Model | MNIST MSE | MNIST KL | Fashion-MNIST MSE | Fashion-MNIST KL | CIFAR-10 MSE | CIFAR-10 KL |
-|---|---|---|---|---|---|---|
-| β-VAE, β = 0.5 | 0.0082 | 34.32 | 0.0112 | 27.82 | 0.0166 | 36.23 |
-| VAE (β = 1) | 0.0098 | 26.97 | 0.0126 | 20.21 | 0.0171 | 29.59 |
-| β-VAE, β = 4 | 0.0193 | 12.42 | 0.0197 | 8.65 | 0.0191 | 17.80 |
-| β-VAE, β = 10 | 0.0335 | 5.70 | 0.0274 | 4.61 | 0.0232 | 10.46 |
-| σ-VAE | 0.0067 | 56.04 | 0.0095 | 49.09 | 0.0164 | 48.06 |
+| Model | MNIST, latent dim 16 | Fashion-MNIST, latent dim 16 | CIFAR-10, latent dim 16 | CIFAR-10, latent dim 128 |
+|---|---|---|---|---|
+| β-VAE, β = 0.5 | 0.0080 / 33.93 | 0.0112 / 27.82 | 0.0166 / 36.23 | 0.0071 / 105.44 |
+| VAE (β = 1) | 0.0096 / 26.24 | 0.0125 / 19.73 | 0.0171 / 29.59 | 0.0095 / 66.73 |
+| β-VAE, β = 4 | 0.0193 / 12.42 | 0.0197 / 8.65 | 0.0191 / 17.80 | 0.0164 / 23.25 |
+| β-VAE, β = 10 | 0.0335 / 5.70 | 0.0274 / 4.61 | 0.0232 / 10.46 | 0.0230 / 10.74 |
+| σ-VAE | 0.0067 / 56.04 | 0.0094 / 49.33 | 0.0164 / 48.06 | 0.0046 / 283.36 |
 
-All 25 models, with test loss, epochs and training time: [results/metrics.md](results/metrics.md),
+All 30 models, with test loss, epochs and training time: [results/metrics.md](results/metrics.md),
 generated from the manifest by `scripts/make_figures.py`.
 
 ![Test MSE against KL as β grows, latent dim 16](img/results/beta_tradeoff.png)
 
-- In all five dataset/latent settings, raising β lowers the KL and raises the MSE monotonically:
-  less information in the code, blurrier reconstructions. The effect on MSE is largest on MNIST
-  (×4 from β = 0.5 to β = 10) and smallest on CIFAR-10 (×1.4), where even β = 0.5 stays blurry.
+- In all six dataset/latent settings, raising β lowers the KL and raises the MSE monotonically:
+  less information in the code, blurrier reconstructions. From β = 0.5 to β = 10 the MSE grows ×4
+  on MNIST (latent dim 16) and only ×1.4 on CIFAR-10 (latent dim 16), where every model is blurry.
 - σ-VAE learns the decoder variance instead of fixing it. At the end of training σ̂² is about the
   MSE in [-1, 1] units, i.e. 4 × the test MSE above; with σ² = β/2 (see [Decoders](#decoders)) it
-  behaves like a β-VAE with β ≈ 8 × MSE, about 0.05 on MNIST and 0.13 on CIFAR-10 at latent dim 16.
-  Hence the lowest MSE and the highest KL in all five dataset/latent settings. The gap is clear on
-  MNIST and Fashion-MNIST at latent dim 16 and marginal elsewhere (0.0164 against 0.0166 on
-  CIFAR-10).
-- 8 of the 25 models (MNIST and Fashion-MNIST) reached the 40-epoch cap before early stopping; 2
-  of them were still improving at the last epoch (see the epochs column of `metrics.md`). The
-  CIFAR-10 models all stopped early, with train and test losses almost equal.
+  behaves like a β-VAE with β ≈ 8 × MSE, about 0.05 on MNIST (latent dim 16) and 0.04 on CIFAR-10
+  (latent dim 128). Hence the lowest MSE and the highest KL in all six dataset/latent settings. The
+  gap is clear at latent dim 16 on MNIST and Fashion-MNIST and at latent dim 128 on CIFAR-10,
+  marginal elsewhere (0.0164 against 0.0166 on CIFAR-10 at latent dim 16).
+- On CIFAR-10 the latent dimension is the bottleneck: at latent dim 16 the VAE and β-VAE models
+  stop early with train and test losses almost equal. Going to latent dim 128 divides the MSE by
+  1.8 for the VAE and by 3.6 for σ-VAE, but hardly helps β = 4 and β = 10: their KL barely grows
+  (10.46 → 10.74 at β = 10), so the extra dimensions stay close to the prior. Wider conv layers
+  (64-128-256) gave no gain for the VAE in a short test.
+- Every model stopped by early stopping on the test loss, before the 100-epoch cap.
 
 ![MNIST, latent dim 16: test images and reconstructions of each model](img/results/mnist_z16_reconstructions.png)
 
+![CIFAR-10, latent dim 128: test images and reconstructions of each model](img/results/cifar10_z128_reconstructions.png)
+
 ![MNIST, latent dim 2: posterior means of the test set, three classes highlighted](img/results/mnist_z2_latent_maps.png)
 
-Other grids (samples, Fashion-MNIST, CIFAR-10) are in [img/results/](img/results/).
+Other grids (samples, Fashion-MNIST, CIFAR-10 at latent dim 16) are in [img/results/](img/results/).
+Samples from the prior stay blurry on CIFAR-10 for every model: a Gaussian decoder averages
+over details the code does not carry.
 
 ## Run locally
 
@@ -149,11 +157,12 @@ uv run --group train python scripts/train_pretrained.py --config configs/pretrai
 ```
 
 The grid is in `configs/pretrained.yaml`: MNIST, Fashion-MNIST and CIFAR-10; VAE, β-VAE with
-β ∈ {0.5, 4, 10} and σ-VAE; latent dim 2 (MNIST, Fashion-MNIST) and 16. Seeds are fixed, the device is
-picked automatically (mps > cuda > cpu), and each run stops early on the test loss. On an
-Apple-silicon Mac (MPS) one epoch takes about 5 s on MNIST and Fashion-MNIST and 7 s on
-CIFAR-10; the full grid of 25 models took 80 minutes on an Apple M4. `--only "mnist-*"` trains a subset, `--skip-existing`
-resumes, `--smoke` runs one tiny model in a few seconds.
+β ∈ {0.5, 4, 10} and σ-VAE; latent dim 2 and 16 (MNIST, Fashion-MNIST), 16 and 128 (CIFAR-10).
+Seeds are fixed, the device is picked automatically (mps > cuda > cpu), and each run stops early on
+the test loss (at most 100 epochs). On an Apple M4 (MPS) one epoch takes about 5 s on MNIST and
+Fashion-MNIST, 7 s on CIFAR-10 at latent dim 16 and 8–12 s at latent dim 128; the 30 models take
+about 2 hours (126 min of training in total). `--only "mnist-*"` trains a subset (repeatable),
+`--skip-existing` resumes, `--smoke` runs one tiny model in a few seconds.
 
 Each model writes to `artifacts/pretrained/<name>/` (e.g. `mnist-betavae-b4-z16`): weights in
 safetensors (fp16 when the decoder output changes by less than 1e-3), config, metrics, loss
