@@ -1,0 +1,56 @@
+# Grid of pretrained models for the app. Edit it, then run:
+#   uv run --group train python scripts/train_pretrained.py --config configs/pretrained.yaml
+# Model names are <dataset>-<kind>[-b<beta>]-z<latent_dim>, e.g. mnist-betavae-b4-z16.
+
+output_dir: artifacts/pretrained
+seed: 1501
+device: auto # mps > cuda > cpu
+
+training:
+  batch_size: 128
+  lr: 1.0e-3
+  patience: 5 # early stopping on the test loss
+  min_delta: 0.0
+
+# Per dataset: latent sizes, encoder channels and the epoch cap.
+# 28×28 images allow at most 2 conv blocks (the decoder doubles the size per block).
+datasets:
+  mnist:
+    latent_dims: [2, 16]
+    hidden_dims: [32, 64]
+    max_epochs: 100
+  fashion-mnist:
+    latent_dims: [2, 16]
+    hidden_dims: [32, 64]
+    max_epochs: 100
+  cifar10:
+    latent_dims: [16, 128] # 128: test MSE −40 % for the VAE at equal epochs; wider channels gave nothing
+    hidden_dims: [32, 64, 128]
+    max_epochs: 100
+
+# kind: vae (β = 1), betavae (β required) or sigmavae (Gaussian NLL, β = 1 by default).
+models:
+  - { kind: vae }
+  - { kind: betavae, beta: 0.5 }
+  - { kind: betavae, beta: 4 }
+  - { kind: betavae, beta: 10 }
+  - { kind: sigmavae }
+
+artefacts:
+  n_test_images: 64 # fixed test images stored for the app (the first 16 are reconstructed)
+  n_reconstructions: 16
+  n_samples: 64
+  pca_points: 5000 # latent_dim > 2: 2-D PCA of this many test points
+  fp16_tolerance: 1.0e-3 # store fp16 weights if the decoder output moves less than this
+
+# `--smoke`: one tiny config to check the pipeline end to end in under a minute.
+smoke:
+  datasets:
+    mnist:
+      latent_dims: [2]
+      hidden_dims: [32, 64]
+      max_epochs: 1
+  models:
+    - { kind: vae }
+  train_subset: 2048
+  test_subset: 512

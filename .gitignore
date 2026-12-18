@@ -1,32 +1,36 @@
 .DS_Store
 
-# venv.md Quarto document
-venv_files
-venv.html
-
-# Code environnement
-.vscode
-.idea
+# Environments and editors
+.venv/
+.vscode/
+.idea/
 
 # Python
-**/__pycache__
-sandbox.py
-
-# Jupyter Notebooks
-.ipynb_checkpoints
-**/*.ipynb
+__pycache__/
 *.pyc
+.pytest_cache/
+.ruff_cache/
 
-# Large files except in img folder
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Data, weights and generated artefacts (weights live on the Hugging Face Hub)
+data/
+artifacts/
+models/
+*.pth
+*.pt
+*.safetensors
+
+# PNG files only under img/
 *.png
-!img/*.png
+!img/**/*.png
 
-# Data files
-data
+# Sphinx build
+docs/_build/
 
-# *.csv
-*.parquet
-yolov3*
-
-# Documentation
-build
+# Secrets (HF_TOKEN etc.)
+.env
+.env.*
+!.env.example

@@ -1,24 +1,10 @@
-.. Variational Autoencoders documentation master file, created by
-   sphinx-quickstart on Sun Mar 23 15:46:59 2025.
-   You can adapt this file completely to your liking, but it should at least
-   contain the root `toctree` directive.
+VAE Explorer
+============
 
-Variational Autoencoders documentation
-======================================
-
-Add your content using ``reStructuredText`` syntax. See the
-`reStructuredText <https://www.sphinx-doc.org/en/master/usage/restructuredtext/index.html>`_
-documentation for details.
-
+API of the ``vae_explorer`` package used by the Streamlit app (``app.py``) and the scripts in
+``scripts/``. See the README for the app, the results and how to train the pretrained models.
 
 .. toctree::
    :maxdepth: 2
-   :caption: Contents:
 
-   app
-   bvae
-   svae
-   train
-   utils
-   viz
-
+   api

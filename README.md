@@ -1,174 +1,226 @@
-# Streamlit App on Variational AutoEncoders
+# Variational Autoencoder Explorer: VAE, β-VAE and σ-VAE
 
-[![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://www.python.org/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-Deep_Learning-red.svg)](https://pytorch.org/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-Web_App-ff4b4b.svg)](https://streamlit.io/)
+[![Python](https://img.shields.io/badge/Python-3.10–3.12-3776ab.svg)](https://www.python.org/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c.svg)](https://pytorch.org/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-app-ff4b4b.svg)](https://lylianchallier-vae.streamlit.app/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/LylianChallier/VAEs/actions/workflows/ci.yml/badge.svg)](https://github.com/LylianChallier/VAEs/actions/workflows/ci.yml)
+[![Hugging Face](https://img.shields.io/badge/🤗-pretrained_models-ffd21e.svg)](https://huggingface.co/LylianChallier/vae-explorer-pretrained)
 
-Ce projet implémente différentes variantes d'Autoencodeurs Variationnels (VAEs) avec une interface utilisateur Streamlit permettant de découvrir les VAEs en modifiant facilement les hyperparamètres.
+Extension of a Master 1 course project (Projet de Deep Learning, M1 Mathématiques & IA, Université
+Paris-Saclay, with Mohamed Amine Grini): the original project covered a Streamlit app that trained
+VAE, β-VAE and σ-VAE on MNIST and CIFAR-10 on demand; this version adds the pretrained models, live
+training and the new interface.
 
-![App](https://img.shields.io/badge/-Streamlit-FF4B4B?style=flat&logo=streamlit&logoColor=white) 
-Lien de l'application : [Variational AutoEncoder Explorer](https://lylianchallier-vae.streamlit.app/) 
+**Live app: [lylianchallier-vae.streamlit.app](https://lylianchallier-vae.streamlit.app/)**
+(free hosting: the first load can take a minute).
 
-## 📋 Table des Matières
+## TL;DR
 
-- [Introduction](#-introduction)
-- [Modèles Implémentés](#-modèles-implémentés)
-- [Résultats](#-résultats)
-- [Installation](#-installation-avec-conda)
-- [Utilisation](#-utilisation)
-- [Structure du Projet](#-structure-du-projet)
-- [Aspects Techniques](#-aspects-techniques)
-- [Contributions](#-contributions)
-- [Références](#-références)
+- An interactive explorer for three variational autoencoders on MNIST, Fashion-MNIST and CIFAR-10.
+- 30 pretrained models load instantly (latent maps, interpolation, traversals, side-by-side β);
+  a second tab trains a small model live on CPU in 10–60 s.
+- β sets the rate–distortion trade-off: on MNIST at latent dim 16, going from β = 0.5 to β = 10
+  divides the KL by 6 (33.93 → 5.70 nats) and multiplies the test MSE by 4 (0.0080 → 0.0335);
+  σ-VAE reconstructs best in every setting, at the highest KL ([results/metrics.md](results/metrics.md)).
+  On CIFAR-10, latent dim 128 instead of 16 divides its test MSE by 3.6 (0.0164 → 0.0046).
 
-## 🔍 Introduction
+![Pretrained tab: MNIST, VAE, latent dim 2](img/app/pretrained.png)
 
-Un Variational Autoencoder (VAE) est un modèle génératif, c'est-à-dire qu'il permet de créer des images, du texte, de la musique, etc. Nous nous concentrerons uniquement sur la génération d'images, bien que les VAEs aient d'autres applications.
+## Models
 
-Les VAEs sont dérivés des auto-encodeurs, qui compressent des images pour les représenter dans un espace de plus basse dimension : c'est le rôle de l'encodeur. Ensuite, cette représentation latente est décompressée pour reconstituer l'image originale : c'est le rôle du décodeur. Les auto-encodeurs sont utilisés quotidiennement pour envoyer des images et du son, avec pour objectif de récupérer exactement ce qui a été envoyé.
+All models share one convolutional encoder/decoder (`vae_explorer/models.py`). Pixels are scaled to
+[-1, 1] and the decoder ends with tanh. The encoder outputs q(z | x) = N(μ(x), diag σ²(x)).
 
-C'est ici que les VAEs se distinguent. Contrairement aux auto-encodeurs classiques, les VAEs ne sont pas déterministes. Ils permettent, à partir d'une même représentation latente, de générer des images variées. L'encodeur ne fournit plus une représentation latente fixe, mais une distribution probabiliste de cette représentation.
+| Model | Loss per image | In one sentence |
+|---|---|---|
+| VAE (Kingma & Welling, 2014) | ‖x − x̂‖² + KL(q(z\|x) ‖ N(0, I)) | Reconstruction plus a KL term that keeps the code close to the prior. |
+| β-VAE (Higgins et al., 2017) | ‖x − x̂‖² + β · KL(q(z\|x) ‖ N(0, I)) | β > 1 trades reconstruction for a more regular, more disentangled latent space. |
+| σ-VAE (Rybkin et al., 2021) | (D/2) · (log 2πσ̂² + 1) + KL | A Gaussian likelihood whose variance σ̂² is computed analytically, so the reconstruction term is calibrated without tuning β. |
 
-## 🧠 Modèles Implémentés
+D is the number of pixel values per image and σ̂² the mean squared error over the batch (the
+maximum-likelihood variance). The app also explains the reparameterisation trick and the ELBO
+in its "How VAEs work" section.
 
-### VAE original
-- VAE avec encodeur et décodeur gaussien
-- Implémentation basée sur l'article ["Auto-Encoding Variational Bayes"](https://arxiv.org/abs/1312.6114)
+### Decoders
 
-### β-VAE 
-- Introduit un poids β dans la fonction de perte pour ajuster l'importance relative des deux termes
-- Basé sur l'article ["beta-VAE: Learning Basic Visual Concepts with a Constrained Variational Framework"](https://openreview.net/forum?id=Sy2fzU9gl)
+The decoder outputs the mean x̂ = f(z) of a likelihood p(x | z); the reconstruction term is its
+negative log-likelihood. **All models here have a Gaussian decoder**, and the images shown are
+decoder means, not draws from p(x | z).
 
-### σ-VAE
-- Calcule analytiquement la variance des données σ et l'utilise dans la perte de reconstruction, qui est cette fois-ci une log-vraisemblance
-- Implémentation selon l'article ["Simple and Effective VAE Training with Calibrated Decoders"](https://orybkin.github.io/sigma-vae/)
+| Model | Decoder | Reconstruction term |
+|---|---|---|
+| VAE, β-VAE | Gaussian, fixed variance | ‖x − x̂‖², i.e. σ² = 1/2 (pixels in [-1, 1]) |
+| σ-VAE | Gaussian, one variance for all pixels, set to the batch MSE at each step | (D/2) · (log 2πσ̂² + 1) |
 
-![Chronologie des VAEs](img/frise.png)
+Dividing the β-VAE loss by β gives ‖x − x̂‖² / (2σ²) + KL with σ² = β/2: β and the decoder variance
+play the same role. A VAE with β = 1 treats errors up to σ ≈ 0.35 (pixels in [0, 1]) as noise,
+one reason for the blur on CIFAR-10. The σ-VAE lowers σ² as reconstructions improve.
 
-## 💥 Résultats
+The code also has two decoders that the pretrained grid and the app do not use:
 
-Pour avoir une idée des images que vous pouvez obtenir voici les résutats d'un comparatif publié par Oleh Rybkin dans ["Simple and Effective VAE Training with Calibrated Decoders"](https://arxiv.org/pdf/2006.13202).
+- **Laplace** (L1 error, often sharper edges): `recon_loss_type="l1"` for `BetaVAE`, `"laplace"`
+  for `SigmaVAE`;
+- **Bernoulli** (binary cross-entropy): `recon_loss_type="bce"` for `BetaVAE`. Pixels and decoder
+  output are mapped from [-1, 1] to [0, 1] inside the loss; since (tanh(a) + 1)/2 = sigmoid(2a),
+  this is a Bernoulli decoder with logits 2a. On grey levels it is not a normalised likelihood.
 
-![Performances en génération des VAEs](img/vae_results.png)
+Other decoders, not implemented:
 
-## 💻 Installation (avec conda)
+- continuous Bernoulli, a Bernoulli normalised for values in [0, 1] (Loaiza-Ganem & Cunningham, 2019);
+- Gaussian with a per-pixel variance predicted by the decoder;
+- discretised logistic mixture over the 256 pixel levels (Salimans et al., 2017), used by NVAE and VDVAE;
+- autoregressive decoders such as PixelCNN (PixelVAE, Gulrajani et al., 2017): sharp, but a strong
+  decoder can ignore z (posterior collapse).
 
-```bash 
-# Cloner le repository
+## The app
+
+- **Pretrained models.** Pick a dataset, model, latent dimension and β (only trained combinations
+  are offered). Reconstructions and samples are precomputed; the latent map (all test points for
+  latent dim 2, a 2-D PCA of 5,000 points for latent dim 16 and 128), interpolation, traversal and
+  the β comparison are decoded live on CPU, a few milliseconds each.
+- **Live training.** MNIST or Fashion-MNIST, a 5,000-image subset in memory, a small conv model,
+  latent dim ≤ 16, a hard time budget (30 s by default, 60 s at most). The loss curve and the
+  reconstructions update while it trains; "Stop" keeps the partial result. Nothing is saved on the
+  server. When a pretrained model has the same settings, it is shown next to the live one.
+
+![Live training tab: β-VAE (β = 4) on MNIST after 30 s on CPU, next to the pretrained model](img/app/live.png)
+
+Weights and precomputed artefacts live on the Hugging Face Hub
+([LylianChallier/vae-explorer-pretrained](https://huggingface.co/LylianChallier/vae-explorer-pretrained)),
+not in git. The app downloads them once and caches them.
+
+## Results
+
+30 models, trained once on an Apple M4 (MPS) with the grid of `configs/pretrained.yaml`. Each cell
+is test MSE / test KL: MSE per pixel with pixels in [0, 1], KL in nats per image.
+
+| Model | MNIST, latent dim 16 | Fashion-MNIST, latent dim 16 | CIFAR-10, latent dim 16 | CIFAR-10, latent dim 128 |
+|---|---|---|---|---|
+| β-VAE, β = 0.5 | 0.0080 / 33.93 | 0.0112 / 27.82 | 0.0166 / 36.23 | 0.0071 / 105.44 |
+| VAE (β = 1) | 0.0096 / 26.24 | 0.0125 / 19.73 | 0.0171 / 29.59 | 0.0095 / 66.73 |
+| β-VAE, β = 4 | 0.0193 / 12.42 | 0.0197 / 8.65 | 0.0191 / 17.80 | 0.0164 / 23.25 |
+| β-VAE, β = 10 | 0.0335 / 5.70 | 0.0274 / 4.61 | 0.0232 / 10.46 | 0.0230 / 10.74 |
+| σ-VAE | 0.0067 / 56.04 | 0.0094 / 49.33 | 0.0164 / 48.06 | 0.0046 / 283.36 |
+
+All 30 models, with test loss, epochs and training time: [results/metrics.md](results/metrics.md),
+generated from the manifest by `scripts/make_figures.py`.
+
+![Test MSE against KL as β grows, latent dim 16](img/results/beta_tradeoff.png)
+
+- In all six dataset/latent settings, raising β lowers the KL and raises the MSE monotonically:
+  less information in the code, blurrier reconstructions. From β = 0.5 to β = 10 the MSE grows ×4
+  on MNIST (latent dim 16) and only ×1.4 on CIFAR-10 (latent dim 16), where every model is blurry.
+- σ-VAE learns the decoder variance instead of fixing it. At the end of training σ̂² is about the
+  MSE in [-1, 1] units, i.e. 4 × the test MSE above; with σ² = β/2 (see [Decoders](#decoders)) it
+  behaves like a β-VAE with β ≈ 8 × MSE, about 0.05 on MNIST (latent dim 16) and 0.04 on CIFAR-10
+  (latent dim 128). Hence the lowest MSE and the highest KL in all six dataset/latent settings. The
+  gap is clear at latent dim 16 on MNIST and Fashion-MNIST and at latent dim 128 on CIFAR-10,
+  marginal elsewhere (0.0164 against 0.0166 on CIFAR-10 at latent dim 16).
+- On CIFAR-10 the latent dimension is the bottleneck: at latent dim 16 the VAE and β-VAE models
+  stop early with train and test losses almost equal. Going to latent dim 128 divides the MSE by
+  1.8 for the VAE and by 3.6 for σ-VAE, but hardly helps β = 4 and β = 10: their KL barely grows
+  (10.46 → 10.74 at β = 10), so the extra dimensions stay close to the prior. Wider conv layers
+  (64-128-256) gave no gain for the VAE in a short test.
+- Every model stopped by early stopping on the test loss, before the 100-epoch cap.
+
+![MNIST, latent dim 16: test images and reconstructions of each model](img/results/mnist_z16_reconstructions.png)
+
+![CIFAR-10, latent dim 128: test images and reconstructions of each model](img/results/cifar10_z128_reconstructions.png)
+
+![MNIST, latent dim 2: posterior means of the test set, three classes highlighted](img/results/mnist_z2_latent_maps.png)
+
+Other grids (samples, Fashion-MNIST, CIFAR-10 at latent dim 16) are in [img/results/](img/results/).
+Samples from the prior stay blurry on CIFAR-10 for every model: a Gaussian decoder averages
+over details the code does not carry.
+
+## Run locally
+
+```bash
 git clone https://github.com/LylianChallier/VAEs.git
 cd VAEs
-
-# Créer et activer un environnement virtuel (optionnel)
-conda create --name nom_de_l_environnement
-conda activate nom_de_l_environnement
-
-# Installer les dépendances
-pip install -r requirements.txt
+uv sync
+uv run streamlit run app.py
 ```
 
-## 🚀 Utilisation
+Without uv: `pip install -r requirements.txt && streamlit run app.py` (`requirements.txt` is
+exported from `uv.lock`; on Linux it installs the CPU-only torch wheels). With `uv pip install`,
+add `--index-strategy unsafe-best-match`, because the PyTorch index also hosts common packages.
 
-Pour lancer l'application Streamlit:
+| Variable | Default | Use |
+|---|---|---|
+| `VAE_PRETRAINED_LOCAL` | unset | Read the pretrained artefacts from this folder instead of the Hub. |
+| `VAE_PRETRAINED_REPO` | `LylianChallier/vae-explorer-pretrained` | Hugging Face model repo. |
+| `VAE_PRETRAINED_REVISION` | `main` | Branch, tag or commit of that repo. |
+| `VAE_DATA_DIR` | `data/` | Where torchvision downloads MNIST, Fashion-MNIST and CIFAR-10. |
+
+## Train the pretrained models yourself
 
 ```bash
-streamlit run app.py
+uv run --group train python scripts/train_pretrained.py --config configs/pretrained.yaml
 ```
 
-L'application s'ouvrira dans votre navigateur et vous pourrez en lire davantage sur les VAEs et explorer les 3 architectures implémentées.
+The grid is in `configs/pretrained.yaml`: MNIST, Fashion-MNIST and CIFAR-10; VAE, β-VAE with
+β ∈ {0.5, 4, 10} and σ-VAE; latent dim 2 and 16 (MNIST, Fashion-MNIST), 16 and 128 (CIFAR-10).
+Seeds are fixed, the device is picked automatically (mps > cuda > cpu), and each run stops early on
+the test loss (at most 100 epochs). On an Apple M4 (MPS) one epoch takes about 5 s on MNIST and
+Fashion-MNIST, 7 s on CIFAR-10 at latent dim 16 and 8–12 s at latent dim 128; the 30 models take
+about 2 hours (126 min of training in total). `--only "mnist-*"` trains a subset (repeatable),
+`--skip-existing` resumes, `--smoke` runs one tiny model in a few seconds.
 
-## 📁 Structure du Projet
-
-```
-VAEs/
-├── app.py                  # Application Streamlit
-├── requirements.txt        # Dépendances du projet
-├── bvae.py                 # Implémentation de BetaVAE
-├── svae.py                 # Implémentation de SigmaVAE
-├── train.py                # Module pour l'entraînement
-├── utils.py                # Module pour récuperer les données et enregistrer les modèles
-├── viz.py                  # Module pour les visualisations et les figures
-├── models/                 # Modèles et pertes enregistrer en .pth
-├── img/                    # Images pour l'application
-├── docs/                   # Documentation Sphinx
-├── Readme.md
-```
-
-## 🔧 Aspects Techniques
-
-### Import des données
-
-Les données MNIST et CIFAR-10 sont téléchargées directement vers un dossier `data/` depuis le module `torchvision.datasets`. Avant de les utilisées dans nos modèles, les données sont standardisées.
-
-### Architecture des modèles
-
-Les modèles sont construits comme des classe héritant de `nn.Module`. Ils contiennent plusieurs méthodes : 
-- encode
-- reparametrize
-- decode
-- forward
-- loss_function
-- sample 
-
-Le VAE original est un BetaVAE avec `beta = 1`
-
-### Entraînement
-
-L'entraînement utilise une fonction de perte composé d'un perte de reconstruction et d'une KL-divergence. La perte de reconstruction est une erreur quadratique (MSE et L1 error) ou bien une log-vraissemblance (gaussienne et laplacienne) pour SigmaVAE.
-
-Le tout est optimisé avec Adam pour un learning_rate optimisé à `1e-3`.
-
-## Documentation avec Sphinx
-
-Ce projet utilise Sphinx pour générer une documentation complète et navigable. Voici comment configurer, créer et compiler la documentation.
-
-### Installation de Sphinx
-
-Pour installer Sphinx et les extensions nécessaires, exécutez :
+Each model writes to `artifacts/pretrained/<name>/` (e.g. `mnist-betavae-b4-z16`): weights in
+safetensors (fp16 when the decoder output changes by less than 1e-3), config, metrics, loss
+curves, latent means and PNG grids. `artifacts/pretrained/manifest.json` lists every file with its
+SHA-256. Then:
 
 ```bash
-pip install sphinx sphinx-rtd-theme autodoc numpydoc
+uv run --group train python scripts/make_figures.py              # img/results/ and results/metrics.md
+HF_TOKEN=... uv run python scripts/upload_pretrained.py          # owner only: push to the Hub
+VAE_PRETRAINED_LOCAL=artifacts/pretrained uv run streamlit run app.py   # app on local artefacts
 ```
 
-### Structure de la documentation
-
-La documentation est organisée dans le dossier `docs/` avec la structure suivante :
-
-```
-docs/
-├── source/
-│   ├── _static/
-│   ├── _templates/
-│   ├── api/
-│   ├── tutorials/
-│   ├── conf.py
-│   ├── index.rst
-│   └── ...
-├── Makefile
-└── make.bat
-```
-
-### Génération de la documentation
-
-Pour générer la documentation automatiquement :
+## Checks
 
 ```bash
-cd docs
-make html
+uv sync --group dev
+uv run ruff check .
+uv run pytest -q
 ```
 
-Vous trouverez ensuite la documentation HTML dans `docs/build/html/`.
+The tests run on CPU without downloads in a few seconds. They check shapes and finite losses for
+both model classes, fixed-seed equality with the original model code, the training time budget,
+the manifest schema, and loading a model through the same code path as the Hub download.
 
-## 🤝 Contributions
+## Structure
 
-Les contributions sont les bienvenues! Pour contribuer:
-1. Forkez le repository
-2. Créez une branche pour votre fonctionnalité (`git checkout -b feature/nouvelle-fonctionnalite`)
-3. Committez vos changements (`git commit -m 'Ajout d'une nouvelle fonctionnalité'`)
-4. Poussez vers la branche (`git push origin feature/nouvelle-fonctionnalite`)
-5. Ouvrez une Pull Request
+```
+app.py                         Streamlit entry point
+vae_explorer/
+  models.py                    BetaVAE, SigmaVAE (shared conv encoder/decoder)
+  data.py                      datasets as in-memory tensors in [-1, 1]
+  train.py                     train loop: early stopping, time budget, stop callback
+  pretrained.py                manifest, Hub download with checksums, cached loading
+  viz.py                       image grids and Plotly figures
+scripts/
+  train_pretrained.py          offline training of the grid
+  make_figures.py              README figures and results/metrics.md
+  upload_pretrained.py         upload to the Hub (owner only)
+configs/pretrained.yaml        the grid
+tests/                         pytest suite (CPU, no download)
+docs/                          Sphinx API docs (uv run --group docs sphinx-build docs/source docs/_build)
+img/                           app illustrations, app/ screenshots, results/ README figures
+results/metrics.md             metrics of the pretrained models (generated)
+```
 
-## 📚 Références
+## References
 
-- [Auto-Encoding Variational Bayes](https://arxiv.org/abs/1312.6114)
-- [beta-VAE: Learning Basic Visual Concepts with a Constrained Variational Framework](https://openreview.net/forum?id=Sy2fzU9gl)
-- [Simple and Effective VAE Training with Calibrated Decoders](https://orybkin.github.io/sigma-vae/)
+- D. P. Kingma, M. Welling. [Auto-Encoding Variational Bayes](https://arxiv.org/abs/1312.6114). ICLR 2014.
+- I. Higgins et al. [β-VAE: Learning Basic Visual Concepts with a Constrained Variational Framework](https://openreview.net/forum?id=Sy2fzU9gl). ICLR 2017.
+- O. Rybkin, K. Daniilidis, S. Levine. [Simple and Effective VAE Training with Calibrated Decoders](https://arxiv.org/abs/2006.13202). ICML 2021.
+- G. Loaiza-Ganem, J. P. Cunningham. [The continuous Bernoulli: fixing a pervasive error in variational autoencoders](https://arxiv.org/abs/1907.06845). NeurIPS 2019.
+- T. Salimans et al. [PixelCNN++: Improving the PixelCNN with Discretized Logistic Mixture Likelihood and Other Modifications](https://arxiv.org/abs/1701.05517). ICLR 2017.
+- I. Gulrajani et al. [PixelVAE: A Latent Variable Model for Natural Images](https://arxiv.org/abs/1611.05013). ICLR 2017.
+
+## License
+
+[MIT](LICENSE). MNIST, Fashion-MNIST and CIFAR-10 keep their own licenses.
