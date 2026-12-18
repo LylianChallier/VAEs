@@ -20,6 +20,11 @@ training and the new interface.
 - An interactive explorer for three variational autoencoders on MNIST, Fashion-MNIST and CIFAR-10.
 - 25 pretrained models load instantly (latent maps, interpolation, traversals, side-by-side β);
   a second tab trains a small model live on CPU in 10–60 s.
+- β sets the rate–distortion trade-off: on MNIST at latent dim 16, going from β = 0.5 to β = 10
+  divides the KL by 6 (34.32 → 5.70 nats) and multiplies the test MSE by 4 (0.0082 → 0.0335);
+  σ-VAE reconstructs best in every setting, at the highest KL ([results/metrics.md](results/metrics.md)).
+
+![Pretrained tab: MNIST, VAE, latent dim 2](img/app/pretrained.png)
 
 ## Models
 
@@ -47,9 +52,44 @@ in its "How VAEs work" section.
   reconstructions update while it trains; "Stop" keeps the partial result. Nothing is saved on the
   server. When a pretrained model has the same settings, it is shown next to the live one.
 
+![Live training tab: β-VAE (β = 4) on MNIST after 30 s on CPU, next to the pretrained model](img/app/live.png)
+
 Weights and precomputed artefacts live on the Hugging Face Hub
 ([LylianChallier/vae-explorer-pretrained](https://huggingface.co/LylianChallier/vae-explorer-pretrained)),
 not in git. The app downloads them once and caches them.
+
+## Results
+
+25 models, trained once on an Apple M4 (MPS) with the grid of `configs/pretrained.yaml`. Test MSE is
+per pixel with pixels in [0, 1]; KL is in nats per image. Latent dim 16:
+
+| Model | MNIST MSE | MNIST KL | Fashion-MNIST MSE | Fashion-MNIST KL | CIFAR-10 MSE | CIFAR-10 KL |
+|---|---|---|---|---|---|---|
+| β-VAE, β = 0.5 | 0.0082 | 34.32 | 0.0112 | 27.82 | 0.0166 | 36.23 |
+| VAE (β = 1) | 0.0098 | 26.97 | 0.0126 | 20.21 | 0.0171 | 29.59 |
+| β-VAE, β = 4 | 0.0193 | 12.42 | 0.0197 | 8.65 | 0.0191 | 17.80 |
+| β-VAE, β = 10 | 0.0335 | 5.70 | 0.0274 | 4.61 | 0.0232 | 10.46 |
+| σ-VAE | 0.0067 | 56.04 | 0.0095 | 49.09 | 0.0164 | 48.06 |
+
+All 25 models, with test loss, epochs and training time: [results/metrics.md](results/metrics.md),
+generated from the manifest by `scripts/make_figures.py`.
+
+![Test MSE against KL as β grows, latent dim 16](img/results/beta_tradeoff.png)
+
+- In all five dataset/latent settings, raising β lowers the KL and raises the MSE monotonically:
+  less information in the code, blurrier reconstructions. The effect on MSE is largest on MNIST
+  (×4 from β = 0.5 to β = 10) and smallest on CIFAR-10 (×1.4), where even β = 0.5 stays blurry.
+- σ-VAE learns the decoder variance instead of fixing it, which here behaves like a small β: lowest
+  MSE and highest KL in all five dataset/latent settings. The gap is clear on MNIST and
+  Fashion-MNIST at latent dim 16 and marginal elsewhere (0.0164 against 0.0166 on CIFAR-10).
+- 8 of the 25 models stopped at the 40-epoch cap while the test loss was still going down (see the
+  epochs column of `metrics.md`); a higher cap would improve them slightly.
+
+![MNIST, latent dim 16: test images and reconstructions of each model](img/results/mnist_z16_reconstructions.png)
+
+![MNIST, latent dim 2: posterior means of the test set, three classes highlighted](img/results/mnist_z2_latent_maps.png)
+
+Other grids (samples, Fashion-MNIST, CIFAR-10) are in [img/results/](img/results/).
 
 ## Run locally
 
@@ -80,8 +120,8 @@ uv run --group train python scripts/train_pretrained.py --config configs/pretrai
 The grid is in `configs/pretrained.yaml`: MNIST, Fashion-MNIST and CIFAR-10; VAE, β-VAE with
 β ∈ {0.5, 4, 10} and σ-VAE; latent dim 2 (MNIST, Fashion-MNIST) and 16. Seeds are fixed, the device is
 picked automatically (mps > cuda > cpu), and each run stops early on the test loss. On an
-Apple-silicon Mac (MPS) one epoch takes about 4.5 s on MNIST and 6.5 s on CIFAR-10; the full grid
-of 25 models takes about 1 to 1.5 hours. `--only "mnist-*"` trains a subset, `--skip-existing`
+Apple-silicon Mac (MPS) one epoch takes about 5 s on MNIST and Fashion-MNIST and 7 s on
+CIFAR-10; the full grid of 25 models took 80 minutes on an Apple M4. `--only "mnist-*"` trains a subset, `--skip-existing`
 resumes, `--smoke` runs one tiny model in a few seconds.
 
 Each model writes to `artifacts/pretrained/<name>/` (e.g. `mnist-betavae-b4-z16`): weights in
@@ -124,7 +164,8 @@ scripts/
 configs/pretrained.yaml        the grid
 tests/                         pytest suite (CPU, no download)
 docs/                          Sphinx API docs (uv run --group docs sphinx-build docs/source docs/_build)
-img/                           figures used by the app and the README
+img/                           app illustrations, app/ screenshots, results/ README figures
+results/metrics.md             metrics of the pretrained models (generated)
 ```
 
 ## References
