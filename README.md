@@ -18,14 +18,15 @@ training and the new interface.
 ## TL;DR
 
 - An interactive explorer for three variational autoencoders on MNIST, Fashion-MNIST and CIFAR-10.
-- 30 pretrained models load instantly (latent maps, interpolation, traversals, side-by-side β);
-  a second tab trains a small model live on CPU in 10–60 s.
+- A guided tour in six pages, written for newcomers: the latent map (click a point to decode it),
+  morphing between two images, the β trade-off, live training on CPU in 10–60 s, then the maths.
+  It runs on 30 pretrained models, so every page is instant.
 - β sets the rate–distortion trade-off: on MNIST at latent dim 16, going from β = 0.5 to β = 10
   divides the KL by 6 (33.93 → 5.70 nats) and multiplies the test MSE by 4 (0.0080 → 0.0335);
   σ-VAE reconstructs best in every setting, at the highest KL ([results/metrics.md](results/metrics.md)).
   On CIFAR-10, latent dim 128 instead of 16 divides its test MSE by 3.6 (0.0164 → 0.0046).
 
-![Pretrained tab: MNIST, VAE, latent dim 2](img/app/pretrained.png)
+![Home page: a test digit, its two-number code and the drawing decoded from it](img/app/home.png)
 
 ## Models
 
@@ -75,16 +76,26 @@ Other decoders, not implemented:
 
 ## The app
 
-- **Pretrained models.** Pick a dataset, model, latent dimension and β (only trained combinations
-  are offered). Reconstructions and samples are precomputed; the latent map (all test points for
-  latent dim 2, a 2-D PCA of 5,000 points for latent dim 16 and 128), interpolation, traversal and
-  the β comparison are decoded live on CPU, a few milliseconds each.
-- **Live training.** MNIST or Fashion-MNIST, a 5,000-image subset in memory, a small conv model,
-  latent dim ≤ 16, a hard time budget (30 s by default, 60 s at most). The loss curve and the
-  reconstructions update while it trains; "Stop" keeps the partial result. Nothing is saved on the
-  server. When a pretrained model has the same settings, it is shown next to the live one.
+The app is a short tour for people new to VAEs (first-year students, AI enthusiasts), in plain
+words; each page has a "For the curious" section with the details. Light and dark themes.
 
-![Live training tab: β-VAE (β = 4) on MNIST after 30 s on CPU, next to the pretrained model](img/app/live.png)
+| Page | What it shows |
+|---|---|
+| Home | One digit, its 2-number code and the drawing decoded from it; new digits, clothes or photos on demand |
+| The map | The 10,000 test images at their 2-D code (VAE, latent dim 2); click a point to decode it; the decoder over a 12 × 12 grid |
+| Morphing | A straight walk between the codes of two test images, animated or step by step, drawn on the map |
+| The trade-off | One β slider (0.5, 1, 4, 10) or the σ-VAE: same reconstructions, samples and map, and the MSE–KL curve |
+| Train it | A small conv model trained live on 5,000 MNIST or Fashion-MNIST images, 30 s by default (60 s at most), next to the pretrained model with the same settings |
+| How it works | ELBO, reparameterisation, β-VAE, σ-VAE, decoder likelihoods, the metrics of all 30 models, papers |
+
+Everything except live training is decoded on the server CPU from pretrained models, a few
+milliseconds per pass. Live training keeps its result in the session only; "Stop" keeps the
+partial result.
+
+| | |
+|---|---|
+| ![The map: MNIST test set at its 2-D code, one point clicked and decoded](img/app/map.png) | ![Morphing from a 0 to a 1 through the latent map](img/app/morph.png) |
+| ![The trade-off at β = 4: reconstructions, samples, latent map](img/app/tradeoff.png) | ![Live training after 30 s on CPU](img/app/train.png) |
 
 Weights and precomputed artefacts live on the Hugging Face Hub
 ([LylianChallier/vae-explorer-pretrained](https://huggingface.co/LylianChallier/vae-explorer-pretrained)),
@@ -194,13 +205,15 @@ the manifest schema, and loading a model through the same code path as the Hub d
 ## Structure
 
 ```
-app.py                         Streamlit entry point
+app.py                         Streamlit entry point: top navigation over the pages
+app_pages/                     the six pages (home, latent_map, morph, tradeoff, train, how)
 vae_explorer/
   models.py                    BetaVAE, SigmaVAE (shared conv encoder/decoder)
   data.py                      datasets as in-memory tensors in [-1, 1]
   train.py                     train loop: early stopping, time budget, stop callback
   pretrained.py                manifest, Hub download with checksums, cached loading
-  viz.py                       image grids and Plotly figures
+  ui.py                        shared page helpers: model loading, decoding, layout, footer
+  viz.py                       image grids and Plotly figures (light and dark)
 scripts/
   train_pretrained.py          offline training of the grid
   make_figures.py              README figures and results/metrics.md
