@@ -82,6 +82,25 @@ def reconstruct(model: torch.nn.Module, x: torch.Tensor) -> torch.Tensor:
     return model.decode(model.encode(x)[0])
 
 
+def decoder_caption(recon_loss_type: str, beta: float) -> str:
+    """One line on the decoder likelihood of a model (pixels in [-1, 1])."""
+    if recon_loss_type == "mse":
+        return (
+            f"Decoder: Gaussian with a fixed variance σ² = β/2 = {beta / 2:g} (pixels in [-1, 1])."
+        )
+    if recon_loss_type == "l1":
+        return f"Decoder: Laplace with a fixed scale b = β = {beta:g} (pixels in [-1, 1])."
+    if recon_loss_type == "gaussian":
+        return (
+            "Decoder: Gaussian with one variance for all pixels, set to the batch MSE at each step."
+        )
+    if recon_loss_type == "laplace":
+        return (
+            "Decoder: Laplace with one scale for all pixels, set to the batch mean absolute error."
+        )
+    return f"Decoder: {recon_loss_type}."
+
+
 def loss_caption(kind: str) -> str:
     if kind == "sigmavae":
         return "Loss = Gaussian negative log-likelihood (nats, learned scale) + β·KL, per image."
@@ -146,8 +165,46 @@ prior: a more regular, more disentangled latent space, at the cost of blurrier r
 computed analytically as the mean squared error. The reconstruction term becomes a proper
 log-likelihood, which balances it against the KL term without tuning β.
 
-In this app the β-VAE family uses a summed squared error as reconstruction term, and the σ-VAE
-the Gaussian negative log-likelihood. Images are scaled to [-1, 1] and the decoder ends with tanh.
+**Decoder likelihood.** The decoder outputs the mean x̂ = f(z) of a distribution p(x | z) over
+the pixels, and the reconstruction term is its negative log-likelihood. Every model in this app
+has a **Gaussian decoder**; images are scaled to [-1, 1] and the decoder ends with tanh. The
+images shown are decoder means x̂, not draws from p(x | z).
+
+- *VAE and β-VAE: fixed variance.* The summed squared error is −log p(x | z) up to a constant
+  for σ² = 1/2. Dividing the loss by β shows that a β-VAE is a VAE with σ² = β/2: β and the
+  decoder variance play the same role. With β = 1 the model treats errors up to σ ≈ 0.35
+  (pixels in [0, 1]) as noise, one reason for the blur on CIFAR-10.
+"""
+    )
+    st.latex(
+        r"\|x - \hat x\|^2 + \beta\,\mathrm{KL}"
+        r" = \beta \Big[\frac{\|x - \hat x\|^2}{2\sigma^2} + \mathrm{KL}\Big],"
+        r"\qquad \sigma^2 = \beta / 2"
+    )
+    st.markdown(
+        """
+- *σ-VAE: one learned variance.* σ² is shared by all pixels and set at each step to its
+  maximum-likelihood value, the batch MSE. It shrinks as reconstructions improve, like a β that
+  decreases during training.
+"""
+    )
+    st.latex(
+        r"-\log p(x|z) = \tfrac{D}{2}\big(\log 2\pi\hat\sigma^2 + 1\big),"
+        r"\qquad \hat\sigma^2 = \tfrac{1}{D}\|x - \hat x\|^2 \text{ (batch mean)}"
+    )
+    st.markdown(
+        """
+Other decoders, not used here:
+
+- **Laplace** (L1 error), with a fixed or shared scale: often sharper edges than the Gaussian.
+  The code has it (`recon_loss_type="l1"` for the β-VAE, `"laplace"` for the σ-VAE).
+- **Bernoulli** (binary cross-entropy) for binary images, and the **continuous Bernoulli**
+  (Loaiza-Ganem & Cunningham, 2019) for values in [0, 1].
+- **Gaussian with a per-pixel variance** predicted by the decoder.
+- **Discretised logistic mixture** over the 256 pixel levels (Salimans et al., 2017), used by
+  NVAE and VDVAE.
+- **Autoregressive decoders** such as PixelCNN (PixelVAE, Gulrajani et al., 2017): sharp images,
+  but a strong decoder can ignore z (posterior collapse).
 """
     )
     st.image("img/frise.png", caption="Timeline of generative models, 2014–2020.")
@@ -217,6 +274,7 @@ def overview(name: str, entry: dict[str, Any]) -> None:
     st.subheader(
         f"{model_label(entry)} · {title(entry['dataset'])} · latent dim {entry['latent_dim']}"
     )
+    st.caption(decoder_caption(entry["config"]["model"]["recon_loss_type"], entry["beta"]))
     cols = st.columns(5)
     cols[0].metric("Test MSE", f"{m['test_mse']:.4f}", help="Per-pixel MSE, pixels in [0, 1].")
     cols[1].metric(

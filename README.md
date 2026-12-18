@@ -41,6 +41,33 @@ D is the number of pixel values per image and σ̂² the mean squared error over
 maximum-likelihood variance). The app also explains the reparameterisation trick and the ELBO
 in its "How VAEs work" section.
 
+### Decoders
+
+The decoder outputs the mean x̂ = f(z) of a likelihood p(x | z); the reconstruction term is its
+negative log-likelihood. **All models here have a Gaussian decoder**, and the images shown are
+decoder means, not draws from p(x | z).
+
+| Model | Decoder | Reconstruction term |
+|---|---|---|
+| VAE, β-VAE | Gaussian, fixed variance | ‖x − x̂‖², i.e. σ² = 1/2 (pixels in [-1, 1]) |
+| σ-VAE | Gaussian, one variance for all pixels, set to the batch MSE at each step | (D/2) · (log 2πσ̂² + 1) |
+
+Dividing the β-VAE loss by β gives ‖x − x̂‖² / (2σ²) + KL with σ² = β/2: β and the decoder variance
+play the same role. A VAE with β = 1 treats errors up to σ ≈ 0.35 (pixels in [0, 1]) as noise,
+one reason for the blur on CIFAR-10. The σ-VAE lowers σ² as reconstructions improve.
+
+The code also has a **Laplace** decoder (L1 error, often sharper edges; `recon_loss_type="l1"`
+for `BetaVAE`, `"laplace"` for `SigmaVAE`), not used by the pretrained grid or the app.
+`BetaVAE` also accepts `"bce"` (Bernoulli), but it needs pixels in [0, 1] and fails with the
+[-1, 1] scaling used here.
+Other decoders, not implemented:
+
+- continuous Bernoulli, a Bernoulli normalised for values in [0, 1] (Loaiza-Ganem & Cunningham, 2019);
+- Gaussian with a per-pixel variance predicted by the decoder;
+- discretised logistic mixture over the 256 pixel levels (Salimans et al., 2017), used by NVAE and VDVAE;
+- autoregressive decoders such as PixelCNN (PixelVAE, Gulrajani et al., 2017): sharp, but a strong
+  decoder can ignore z (posterior collapse).
+
 ## The app
 
 - **Pretrained models.** Pick a dataset, model, latent dimension and β (only trained combinations
@@ -79,11 +106,15 @@ generated from the manifest by `scripts/make_figures.py`.
 - In all five dataset/latent settings, raising β lowers the KL and raises the MSE monotonically:
   less information in the code, blurrier reconstructions. The effect on MSE is largest on MNIST
   (×4 from β = 0.5 to β = 10) and smallest on CIFAR-10 (×1.4), where even β = 0.5 stays blurry.
-- σ-VAE learns the decoder variance instead of fixing it, which here behaves like a small β: lowest
-  MSE and highest KL in all five dataset/latent settings. The gap is clear on MNIST and
-  Fashion-MNIST at latent dim 16 and marginal elsewhere (0.0164 against 0.0166 on CIFAR-10).
-- 8 of the 25 models stopped at the 40-epoch cap while the test loss was still going down (see the
-  epochs column of `metrics.md`); a higher cap would improve them slightly.
+- σ-VAE learns the decoder variance instead of fixing it. At the end of training σ̂² is about the
+  MSE in [-1, 1] units, i.e. 4 × the test MSE above; with σ² = β/2 (see [Decoders](#decoders)) it
+  behaves like a β-VAE with β ≈ 8 × MSE, about 0.05 on MNIST and 0.13 on CIFAR-10 at latent dim 16.
+  Hence the lowest MSE and the highest KL in all five dataset/latent settings. The gap is clear on
+  MNIST and Fashion-MNIST at latent dim 16 and marginal elsewhere (0.0164 against 0.0166 on
+  CIFAR-10).
+- 8 of the 25 models (MNIST and Fashion-MNIST) reached the 40-epoch cap before early stopping; 2
+  of them were still improving at the last epoch (see the epochs column of `metrics.md`). The
+  CIFAR-10 models all stopped early, with train and test losses almost equal.
 
 ![MNIST, latent dim 16: test images and reconstructions of each model](img/results/mnist_z16_reconstructions.png)
 
@@ -173,6 +204,9 @@ results/metrics.md             metrics of the pretrained models (generated)
 - D. P. Kingma, M. Welling. [Auto-Encoding Variational Bayes](https://arxiv.org/abs/1312.6114). ICLR 2014.
 - I. Higgins et al. [β-VAE: Learning Basic Visual Concepts with a Constrained Variational Framework](https://openreview.net/forum?id=Sy2fzU9gl). ICLR 2017.
 - O. Rybkin, K. Daniilidis, S. Levine. [Simple and Effective VAE Training with Calibrated Decoders](https://arxiv.org/abs/2006.13202). ICML 2021.
+- G. Loaiza-Ganem, J. P. Cunningham. [The continuous Bernoulli: fixing a pervasive error in variational autoencoders](https://arxiv.org/abs/1907.06845). NeurIPS 2019.
+- T. Salimans et al. [PixelCNN++: Improving the PixelCNN with Discretized Logistic Mixture Likelihood and Other Modifications](https://arxiv.org/abs/1701.05517). ICLR 2017.
+- I. Gulrajani et al. [PixelVAE: A Latent Variable Model for Natural Images](https://arxiv.org/abs/1611.05013). ICLR 2017.
 
 ## License
 
